@@ -136,19 +136,23 @@ kubectl delete deployment resource-demo
 
 ### Screenshot 1 — Nodes and 6-replica Deployment
 
-![Nodes and deployment](screenshots/01_nodes_wide_and_deployment_6_replicas.png)
+<img width="1583" height="566" alt="01_nodes_wide_and_deployment_6_replicas" src="https://github.com/user-attachments/assets/4fcfc323-ab93-474a-87bb-8e703c3f8b5a" />
+
 
 ### Screenshot 2 — Scaling to 12, Service and endpoints
 
-![Scaling, service and endpoints](screenshots/02_scale_to_12_service_and_endpoints.png)
+<img width="1471" height="627" alt="02_scale_to_12_service_and_endpoints" src="https://github.com/user-attachments/assets/fb3eb8b5-61c6-4141-b658-e488e8ceafdd" />
+
 
 ### Screenshot 3 — Service test with a curl Pod
 
-![curl test](screenshots/03_service_test_with_curl_pod.png)
+<img width="1537" height="775" alt="03_service_test_with_curl_pod" src="https://github.com/user-attachments/assets/bb1b11c3-5892-4cc7-bd61-dfb661451baa" />
+
 
 ### Screenshot 4 — Port forwarding and cleanup
 
-![Port forward and cleanup](screenshots/04_port_forward_and_cleanup.png)
+<img width="873" height="746" alt="04_port_forward_and_cleanup" src="https://github.com/user-attachments/assets/7afc2b72-f849-4c24-9bde-ac8fe97c43b2" />
+
 
 ## 6. Observed Results
 
