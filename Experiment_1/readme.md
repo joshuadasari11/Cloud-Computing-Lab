@@ -127,7 +127,8 @@ The screenshots below are the original supplied screenshots. They are kept uncha
 
 ### Screenshot 1 — CPU information (`lscpu`)
 
-![CPU information from lscpu](screenshots/lscpu.webp)
+<img width="1316" height="696" alt="lscpu" src="https://github.com/user-attachments/assets/fffcac7f-0020-448e-9c9c-be5d68605fb4" />
+
 
 ### Screenshot 2 — Operating system and virtualization information (`hostnamectl`)
 
