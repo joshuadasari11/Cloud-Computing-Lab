@@ -1,22 +1,208 @@
-Local Multi-Node Kubernetes Lab with kind and Docker DesktopCluster Setup, Nginx Deployment, Scaling, and Self-HealingSystems / Cloud Lab Coursework — KLE Technological UniversityThis document records the local Kubernetes lab run executed on Windows PowerShell using Docker Desktop and kind (kind-kind context), covering environment checks, multi-node cluster creation, an nginx Deployment, replica scaling, and Pod self-healing based on the seven captured terminal screenshots.1. ObjectiveTo verify Docker Desktop and Kubernetes CLI tooling, provision a local multi-node kind cluster, inspect node and control-plane health, deploy and scale an nginx workload, and observe ReplicaSet self-healing after Pod deletion.2. Scope & DeliverablesConfirm Docker Engine/Desktop functionality and pull/run the hello-world test image.Verify kubectl and kind versions and initialize the k8s-lab working directory.Provision a multi-node kind cluster (kind-control-plane, kind-worker, kind-worker2) from kind-config.yaml.Inspect cluster endpoints, node readiness, backing Docker containers, and kube-system Pods.Deploy nginx with 3 replicas, inspect Pod details, scale to 6 replicas, and delete one Pod to confirm replacement.3. Environment & Observed ToolingComponentObserved detailsHost shellWindows PowerShell (C:\Users\Admin\k8s-lab)Container runtimeDocker Desktop 4.97.0 (244584), Engine 29.9.2 (containerd v2.4.2, runc v1.5.2)Kubernetes CLIkubectl client v1.36.1 (Kustomize v5.8.1)Cluster providerkind v0.33.0 (go1.26.7, windows/amd64)Cluster context / APIkind-kind at https://127.0.0.1:7295Node image & K8s versionkindest/node:v1.37.0 (v1.37.0)Cluster nodeskind-control-plane, kind-worker, kind-worker2Workload imagenginx (docker.io/library/nginx, 63,903,938 bytes in captured pull)Context note: This lab runs on a local kind cluster backed by Docker Desktop rather than a bare-metal Proxmox VE VM or standalone cloud control plane.4. Execution Walkthrough4.1 Verify Docker and run smoke testdocker version
+# Local Multi-Node Kubernetes Lab with kind and Docker Desktop
+## Cluster Setup, Nginx Deployment, Scaling and Self-Healing
+
+**Systems / Cloud Lab Coursework — KLE Technological University**
+
+This experiment creates a local multi-node Kubernetes cluster using **kind** on **Docker Desktop**, deploys an **nginx** workload, scales it and observes how Kubernetes replaces a deleted Pod.
+
+This README documents the run performed in **Windows PowerShell**, using the seven execution screenshots captured for it.
+
+---
+
+## 1. Aim
+
+To create a three-node Kubernetes cluster locally, deploy and scale an nginx application, and observe ReplicaSet self-healing.
+
+## 2. Objectives
+
+- Verify that Docker Desktop and the Kubernetes command-line tools work.
+- Create a cluster with one control-plane node and two worker nodes.
+- Inspect cluster endpoints, node readiness and system Pods.
+- Deploy nginx with 3 replicas and inspect Pod details.
+- Scale the Deployment to 6 replicas.
+- Delete a Pod and confirm that a replacement is created.
+
+## 3. Environment and Tools
+
+| Component | Observed details |
+|---|---|
+| Host shell | Windows PowerShell (`C:\Users\Admin\k8s-lab`) |
+| Container platform | Docker Desktop 4.97.0 (244584) |
+| Docker Engine | 29.9.2 (containerd v2.4.2, runc v1.5.2) |
+| kubectl client | v1.36.1 (Kustomize v5.8.1) |
+| kind | v0.33.0 (go1.26.7, windows/amd64) |
+| Kubernetes node image | `kindest/node:v1.37.0` |
+| Cluster context | `kind-kind` |
+| API server | `https://127.0.0.1:7295` |
+| Nodes | `kind-control-plane`, `kind-worker`, `kind-worker2` |
+| Workload image | `docker.io/library/nginx` |
+
+**Configuration note:** This lab runs on a local kind cluster backed by Docker Desktop. Each Kubernetes node is a Docker container, not a separate physical or virtual machine that you set up yourself.
+
+## 4. Commands Used
+
+Run the following commands in PowerShell.
+
+### 4.1 Verify Docker
+
+```powershell
+docker version
 docker run hello-world
-Confirms the Docker client/daemon API connection and verifies image pull and container execution.4.2 Check CLI versions and create workspacekubectl version --client
+```
+
+Checks the Docker client and server connection, then confirms that an image can be pulled and run.
+
+### 4.2 Check CLI versions
+
+```powershell
+kubectl version --client
 kind version
+```
+
+Displays the installed versions of `kubectl` and `kind`.
+
+### 4.3 Create the working directory and configuration
+
+```powershell
 mkdir k8s-lab
 cd k8s-lab
 notepad kind-config.yaml
-Verifies client tooling and prepares kind-config.yaml (118 bytes in the captured directory listing).4.3 Create the multi-node kind clusterGet-ChildItem
+Get-ChildItem
+```
+
+A configuration for one control-plane node and two workers looks like this:
+
+```yaml
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+  - role: worker
+  - role: worker
+```
+
+### 4.4 Create the cluster
+
+```powershell
 kind create cluster --config kind-config.yaml
-Provisions the control-plane and worker nodes, installs CNI and StorageClass, and switches the active context to kind-kind.4.4 Inspect cluster, nodes, containers, and system Podskubectl cluster-info --context kind-kind
+```
+
+Creates the nodes, installs networking (CNI) and a StorageClass, and switches the active context to `kind-kind`.
+
+### 4.5 Inspect the cluster
+
+```powershell
+kubectl cluster-info --context kind-kind
 kubectl get nodes
 docker ps
 kubectl get pods -n kube-system -o wide
-Confirms CoreDNS, etcd, kindnet, kube-apiserver, kube-controller-manager, kube-proxy, and kube-scheduler are Running across the three backing containers.4.5 Deploy nginx and verify placementkubectl create deployment web --image=nginx --replicas=3
+```
+
+Shows the cluster endpoints, node status, the containers backing the nodes and the system Pods.
+
+### 4.6 Deploy nginx
+
+```powershell
+kubectl create deployment web --image=nginx --replicas=3
 kubectl get deployments
 kubectl get pods -o wide
-Shows initial ContainerCreating state (0/3 ready) transitioning to 3/3 Running across kind-worker (10.244.2.2) and kind-worker2 (10.244.1.3, 10.244.1.2).4.6 Inspect Pod specification and eventskubectl describe pod web-5fc9f4bf66-6bm4p
-Shows containerd runtime ID, image digest, BestEffort QoS, ReplicaSet/web-5fc9f4bf66 ownership, start timestamp Tue, 27 Oct 2026 18:45:05 +0530, and scheduler/kubelet events.4.7 Scale deployment and test self-healingkubectl scale deployment web --replicas=6
+```
+
+Creates a Deployment named `web` and shows which node each Pod runs on.
+
+### 4.7 Inspect a Pod
+
+```powershell
+kubectl describe pod web-5fc9f4bf66-6bm4p
+```
+
+Displays the container ID, image digest, QoS class, owner ReplicaSet and events. Pod names differ on every run, so use a name from your own output.
+
+### 4.8 Scale and test self-healing
+
+```powershell
+kubectl scale deployment web --replicas=6
 kubectl get pods -o wide
 kubectl delete pod web-5fc9f4bf66-6bm4p
 kubectl get pods
-Scales the ReplicaSet to six Running Pods and immediately schedules a replacement (web-5fc9f4bf66-bkrvs) after deleting web-5fc9f4bf66-6bm4p.5. Execution ScreenshotsThe screenshots below are the original captured terminal outputs kept unchanged in a dedicated section.Screenshot 1 — Docker version and hello-world testScreenshot 2 — kubectl / kind versions and k8s-lab folderScreenshot 3 — kind-config.yaml and cluster creationScreenshot 4 — Cluster info, nodes, docker ps, and kube-system PodsScreenshot 5 — nginx Deployment (3 replicas) and Pod placementScreenshot 6 — Detailed Pod inspection (kubectl describe pod)Screenshot 7 — Pod events, scaling to 6 replicas, and self-healing6. Observed ResultsStage / CheckObserved outcomeDocker smoke testHello from Docker! after pulling hello-world:latestCluster nodes3 Ready nodes (kind-control-plane, kind-worker, kind-worker2) on v1.37.0Initial nginx rollout3 Pods (web-5fc9f4bf66-6bm4p, 8d6dj, wtrbg), 0 restartsScaled rollout6 Pods Running (1/1 Ready, 0 restarts) across both workersSelf-healing checkDeleting web-5fc9f4bf66-6bm4p triggered replacement Pod web-5fc9f4bf66-bkrvs7. Observations & CaveatsScreenshots reflect a single local Windows/Docker Desktop run; no external Service, Ingress, or multi-host benchmark metrics were captured.Worker placement in the captured run was uneven (for example, 2 of 3 initial replicas and 3 of 6 scaled replicas landed on kind-worker2), which is expected for default scheduler placement without anti-affinity rules.kubectl client (v1.36.1) and cluster server (v1.37.0) are within Kubernetes's supported one-minor-version skew window.Container IPs (10.244.x.x) and Docker bridge addresses (172.18.0.x) are ephemeral to this kind instance.8. ConclusionDocker Desktop, kind v0.33.0, and Kubernetes v1.37.0 ran cleanly as a three-node local cluster (kind-kind), successfully deploying nginx, scaling from 3 to 6 replicas, and recovering automatically from Pod deletion.End of Local kind Kubernetes Lab Notes
+```
+
+Increases the replica count to 6, deletes one Pod and checks that a new one takes its place.
+
+## 5. Execution Screenshots
+
+The screenshots below are the original captured terminal outputs.
+
+### Screenshot 1 — Docker version and hello-world test
+
+![Docker version and hello-world](screenshots/docker_verify.png)
+
+### Screenshot 2 — kubectl and kind versions, lab folder
+
+![kubectl and kind versions](screenshots/cli_versions.png)
+
+### Screenshot 3 — Configuration and cluster creation
+
+![kind cluster creation](screenshots/cluster_create.png)
+
+### Screenshot 4 — Cluster info, nodes, containers and system Pods
+
+![Cluster inspection](screenshots/cluster_inspect.png)
+
+### Screenshot 5 — nginx Deployment and Pod placement
+
+![nginx deployment](screenshots/nginx_deploy.png)
+
+### Screenshot 6 — Detailed Pod inspection
+
+![kubectl describe pod](screenshots/pod_describe.png)
+
+### Screenshot 7 — Pod events, scaling and self-healing
+
+![Scaling and self-healing](screenshots/scale_selfheal.png)
+
+## 6. Observed Results
+
+| Check | Observed result |
+|---|---|
+| Docker smoke test | `Hello from Docker!` |
+| Cluster nodes | 3 nodes Ready, v1.37.0 |
+| Initial rollout | 3/3 Pods Running, 0 restarts |
+| Initial Pods | `web-5fc9f4bf66-` `6bm4p`, `8d6dj`, `wtrbg` |
+| Scaled rollout | 6 Pods Running (1/1 Ready), 0 restarts |
+| Deleted Pod | `web-5fc9f4bf66-6bm4p` |
+| Replacement Pod | `web-5fc9f4bf66-bkrvs` |
+
+### Meaning of the results
+
+- **Ready node:** The node is healthy and can accept Pods.
+- **Replica:** One of several identical copies of a Pod.
+- **Scaling:** Changing the desired number of replicas.
+- **Self-healing:** The ReplicaSet creates a new Pod when the actual count falls below the desired count.
+
+## 7. Observation and Comparison
+
+| Parameter | Before scaling | After scaling |
+|---|---|---|
+| Desired replicas | 3 | 6 |
+| Running Pods | 3 | 6 |
+| Pods on `kind-worker2` | 2 | 3 |
+| Pods on `kind-worker` | 1 | 3 |
+
+The initial placement was 2 to 1 across the workers, and the six-replica placement was 3 to 3.
+
+## 8. Important Notes
+
+1. The results come from a single local run on Windows with Docker Desktop.
+2. No external Service or Ingress was created, and no performance benchmarks were collected.
+3. The scheduler does not guarantee an even spread of Pods across workers.
+4. kubectl v1.36.1 and cluster v1.37.0 are within the supported one-minor-version skew.
+5. Pod names and IP addresses are temporary and will differ in another run.
+
+## 9. Conclusion
+
+A three-node Kubernetes cluster was created with **kind v0.33.0** on Docker Desktop, running **Kubernetes v1.37.0**. The nginx Deployment was scaled from **3 to 6 replicas**, and a deleted Pod was automatically replaced, demonstrating ReplicaSet self-healing.
+
+---
+
+**End of Local kind Kubernetes Lab**
