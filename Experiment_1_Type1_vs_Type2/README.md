@@ -1,357 +1,211 @@
 # Performance Analysis of Type-1 and Type-2 Hypervisors
+## Proxmox VE (Type-1) vs VMware Workstation (Type-2)
 
-[![Course](https://img.shields.io/badge/Course-Cloud%20Computing%20%2F%20Computer%20Networks-blue.svg)](#)
-[![Hypervisors](https://img.shields.io/badge/Hypervisors-Proxmox%20VE%20%7C%20VMware%20Workstation-orange.svg)](#)
-[![Benchmark](https://img.shields.io/badge/Benchmark-Sysbench%20CPU%2020k%20Primes-green.svg)](#)
-[![Status](https://img.shields.io/badge/Status-Completed-brightgreen.svg)](#)
+**Deep Learning / Systems Lab Coursework — KLE Technological University**
 
----
+This experiment studies virtual-machine performance under two hypervisor types: **Proxmox VE (Type-1)** and **VMware Workstation (Type-2)**. The lab manual describes creating comparable Ubuntu virtual machines and using **Sysbench** to measure CPU performance.
 
-## Executive Summary
-
-This repository contains the complete experimental setup, empirical benchmark data, performance visualization, and technical report comparing the CPU performance of a **Type-1 Bare-Metal Hypervisor (Proxmox VE)** and a **Type-2 Hosted Hypervisor (VMware Workstation)**.
-
-Both hypervisors were deployed with identically configured **Ubuntu Virtual Machines** (2 vCPU, 2 GB RAM, 20 GB Disk). The standard `sysbench` CPU prime-number calculation benchmark (`--cpu-max-prime=20000`) was executed on both virtual machines under identical workload conditions.
-
-### Key Finding
-
-> **Proxmox VE (Type-1 Hypervisor) achieved 1,716.69 Events/sec compared to VMware Workstation's 1,364.78 Events/sec — demonstrating a +25.79% throughput advantage and a 20.55% reduction in average latency.**
+This README documents the **VMware Workstation (Type-2) portion** using the six execution screenshots supplied for this run.
 
 ---
 
-## Table of Contents
+## 1. Aim
 
-1. [Project Objectives](#1-project-objectives)
-2. [Hypervisor Architectural Comparison](#2-hypervisor-architectural-comparison)
-3. [Virtual Machine Specifications](#3-virtual-machine-specifications)
-4. [Experimental Procedure](#4-experimental-procedure)
-5. [Empirical Results & Screenshots](#5-empirical-results--screenshots)
-6. [Performance Comparison Table](#6-performance-comparison-table)
-7. [Metric Explanations & Visualizations](#7-metric-explanations--visualizations)
-8. [Technical Analysis & Discussion](#8-technical-analysis--discussion)
-9. [Conclusion & Engineering Takeaways](#9-conclusion--engineering-takeaways)
-10. [Repository Structure & Reproduction](#10-repository-structure--reproduction)
+To inspect the Ubuntu virtual machine configuration, monitor its CPU, memory and disk resources, and measure CPU performance using Sysbench in a Type-2 hypervisor environment.
 
----
+## 2. Objectives
 
-## 1. Project Objectives
+- Identify the guest operating system and virtualized hardware.
+- Inspect CPU, memory and disk information from Ubuntu.
+- Monitor running processes and resource utilization.
+- Install and verify Sysbench.
+- Run a CPU benchmark and record its performance statistics.
+- Keep the observations available for comparison with the Type-1 hypervisor results.
 
-The primary objectives of this Cloud Computing laboratory experiment are:
+## 3. Environment and Tools
 
-1. **Deployment**: Provision two identical Ubuntu Virtual Machines across different hypervisor architectures:
-   - **Type-1 (Bare-Metal)**: Proxmox VE (Kernel-based Virtual Machine / KVM)
-   - **Type-2 (Hosted)**: VMware Workstation Pro on a Windows Host OS
-2. **Standardization**: Enforce uniform hardware resource allocations (2 vCPU, 2048 MB RAM, 20 GB Virtual Storage) to ensure direct comparability.
-3. **Benchmarking**: Execute the `sysbench` CPU computational benchmark using 20,000 prime numbers to stress test CPU virtualization efficiency.
-4. **Metric Collection**: Capture execution time, total events processed, throughput (events/sec), and latency statistics (min, avg, max, 95th percentile).
-5. **Architectural Evaluation**: Quantify the performance overhead introduced by host operating system abstraction layers in Type-2 hypervisors versus bare-metal hypervisor execution.
+| Component | Observed / specified details |
+|---|---|
+| Hypervisor under test | VMware Workstation |
+| Hypervisor category | Type-2 |
+| Guest operating system | Ubuntu 22.04.5 LTS |
+| Kernel shown | Linux 6.8.0-138-generic |
+| Architecture | x86-64 |
+| CPU model shown | Intel(R) Core(TM) i7-14700 |
+| CPU(s) reported by guest | 8 |
+| Memory reported by guest | 7.7 GiB |
+| Root filesystem shown | 20 GB |
+| Benchmark utility | Sysbench 1.0.20 |
 
----
+**Configuration note:** The lab manual recommends configuring the VMware VM with **2 vCPUs and 2 GB RAM**. The supplied screenshots instead report **8 CPUs** and approximately **7.7 GiB RAM** inside Ubuntu. Therefore, these screenshots document the run as actually captured; they do not prove that the VM used the manual's recommended 2-vCPU / 2-GB configuration. If the instructor requires an exact configuration match, change the VMware VM settings and repeat the measurements before submitting.
 
-## 2. Hypervisor Architectural Comparison
+## 4. Commands Used
 
-### Type-1 Hypervisor — Proxmox VE (Bare-Metal Architecture)
+Run the following commands in the Ubuntu terminal.
 
-Proxmox VE runs directly on the bare-metal physical host hardware. The Linux kernel integrated with KVM (Kernel-based Virtual Machine) acts as the hypervisor. Guest operating system instructions execute directly on hardware CPU VT-x/AMD-V extensions without passing through an intermediate desktop operating system.
-
-```mermaid
-graph TD
-    subgraph Physical_Hardware["Physical Hardware (CPU, Memory, Storage, NIC)"]
-    end
-    
-    subgraph Type1_Layer["Proxmox VE Hypervisor (Bare-Metal OS & KVM Kernel)"]
-    end
-    
-    subgraph Guest_VM1["Ubuntu 24.04 Virtual Machine (CC-Experiment1-type1)"]
-        Sysbench1["Sysbench CPU Benchmark"]
-    end
-    
-    Physical_Hardware --> Type1_Layer
-    Type1_Layer --> Guest_VM1
-```
-
-```
-+-------------------------------------------------------------------+
-|               Ubuntu Virtual Machine (Type-1 Guest)               |
-+-------------------------------------------------------------------+
-|               Proxmox VE Hypervisor (Linux Kernel / KVM)          |
-+-------------------------------------------------------------------+
-|                 Physical Server Hardware (Bare Metal)             |
-+-------------------------------------------------------------------+
-```
-
----
-
-### Type-2 Hypervisor — VMware Workstation (Hosted Architecture)
-
-VMware Workstation runs as an application process on top of a host operating system (Windows 11/10). CPU requests from the guest VM must navigate through the VMware VMM engine, translate through host OS system calls, and be scheduled by the Windows NT kernel scheduler before reaching physical hardware.
-
-```mermaid
-graph TD
-    subgraph Physical_Hardware2["Physical Hardware (CPU, Memory, Storage, NIC)"]
-    end
-
-    subgraph Host_OS["Host Operating System (Windows 11 / Windows NT Kernel)"]
-    end
-    
-    subgraph Type2_Layer["VMware Workstation (Type-2 Hypervisor Application)"]
-    end
-    
-    subgraph Guest_VM2["Ubuntu Virtual Machine (CC-Experiment1-Type2)"]
-        Sysbench2["Sysbench CPU Benchmark"]
-    end
-    
-    Physical_Hardware2 --> Host_OS
-    Host_OS --> Type2_Layer
-    Type2_Layer --> Guest_VM2
-```
-
-```
-+-------------------------------------------------------------------+
-|               Ubuntu Virtual Machine (Type-2 Guest)               |
-+-------------------------------------------------------------------+
-|               VMware Workstation (Virtual Machine Monitor)        |
-+-------------------------------------------------------------------+
-|               Host Operating System (Windows 11 / 10)             |
-+-------------------------------------------------------------------+
-|                        Physical PC Hardware                       |
-+-------------------------------------------------------------------+
-```
-
----
-
-## 3. Virtual Machine Specifications
-
-To guarantee scientific accuracy and eliminate resource skewing, identical configurations were assigned to both VMs:
-
-| Resource Parameter | Proxmox VE (Type-1) | VMware Workstation (Type-2) | Status |
-| :--- | :--- | :--- | :--- |
-| **Virtual Machine Name** | `CC-Experiment1-type1` | `CC-Experiment1-Type2` | Standardized |
-| **VM Identifier** | `VMID 123` | `janzz-virtual-machine` | Standardized |
-| **Guest Operating System** | Ubuntu 24.04.3 LTS AMD64 | Ubuntu Linux 64-bit | Standardized |
-| **CPU Allocation** | 2 vCPU (1 Socket, 2 Cores) | 2 vCPU (1 Processor, 2 Cores) | Identical |
-| **CPU Type / Model** | `x86-64-v2-AES` | Host Passthrough / Default | Hardware Matched |
-| **RAM Allocation** | 2048 MiB (2.0 GB) | 2048 MB (2.0 GB) | Identical |
-| **Virtual Disk Capacity** | 20.0 GB | 20.0 GB | Identical |
-| **Virtual Network Adapter**| VirtIO (`vmbr0`) | NAT (`VMnet8`) | Standardized |
-| **Benchmark Tool** | `sysbench 1.0.20` | `sysbench 1.0.20` | Identical |
-
----
-
-## 4. Experimental Procedure
-
-### Step 1: Virtual Machine Creation & Setup
-
-1. **Proxmox VE (Type-1)**:
-   - Navigated to `https://10.11.0.252:8006` via browser.
-   - Initialized `Create VM` wizard (VM ID: `123`, Name: `CC-Experiment1-type1`).
-   - Attached Ubuntu 24.04 ISO, assigned 2 Cores, 2048 MiB RAM, 20 GB VirtIO disk, and `vmbr0` network bridge.
-   - Completed standard Ubuntu server/desktop installation.
-
-2. **VMware Workstation (Type-2)**:
-   - Launched VMware Workstation application on Windows host.
-   - Selected `Typical Configuration` wizard.
-   - Mounted Ubuntu ISO, set name to `CC-Experiment1-Type2`.
-   - Specified 20 GB virtual disk, configured 1 Processor with 2 Cores (2 vCPU total), 2 GB RAM, and NAT adapter.
-   - Completed standard Ubuntu installation.
-
-### Step 2: System Configuration Verification
-
-On both guest OS terminals, system specs were verified prior to testing:
+### 4.1 Identify the operating system and VM
 
 ```bash
-# 1. Verify Hostname & System Architecture
 hostnamectl
+```
 
-# 2. Verify CPU Topology & Core Allocation
+Displays the hostname, operating system, kernel, architecture and virtualization information.
+
+### 4.2 Inspect CPU information
+
+```bash
 lscpu
+```
 
-# 3. Verify Memory Allocation
+Displays CPU architecture, CPU count, model name, cores and virtualization-related information.
+
+### 4.3 Inspect memory
+
+```bash
 free -h
+```
 
-# 4. Verify Disk Partition Allocation
+Displays total, used, free and available RAM in a human-readable format.
+
+### 4.4 Inspect disk space
+
+```bash
 df -h
+```
 
-# 5. Monitor Real-time Process & System Load
+Displays filesystem capacity, used space, available space and mount points.
+
+### 4.5 Monitor live system activity
+
+```bash
 top
 ```
 
-### Step 3: Sysbench Benchmark Installation & Execution
+Displays running processes, CPU usage, memory usage and load average. Press `q` to exit.
+
+### 4.6 Update package information
 
 ```bash
-# Package Index Update & Sysbench Installation
-sudo apt update && sudo apt install sysbench -y
+sudo apt update
+```
 
-# Verify Version
+Refreshes the package lists from the configured Ubuntu repositories.
+
+### 4.7 Install Sysbench
+
+```bash
+sudo apt install sysbench -y
+```
+
+Installs the Sysbench benchmarking utility. The `-y` option automatically confirms the installation prompt.
+
+### 4.8 Verify Sysbench installation
+
+```bash
 sysbench --version
+```
 
-# Execute CPU Benchmark (Prime Calculation up to 20,000)
+The captured output reports:
+
+```text
+sysbench 1.0.20
+```
+
+### 4.9 Run the CPU benchmark
+
+```bash
 sysbench cpu --cpu-max-prime=20000 run
 ```
 
----
+Runs the Sysbench CPU test using a prime-number limit of 20,000. The benchmark reports the event rate, execution time and latency statistics.
 
-## 5. Empirical Results & Screenshots
+**Thread note:** The captured run reports `Number of threads: 1`, which is Sysbench's default. This is a single-thread benchmark, not an 8-thread benchmark.
 
-### Type-1 Hypervisor Screenshot (Proxmox VE)
+## 5. Execution Screenshots
 
-Below is the verified screenshot [`images/1.png`](file:///D:/Sem_5/CC/images/1.png) captured directly from the Proxmox VE noVNC web console:
+The screenshots below are the original supplied screenshots. They are kept unchanged and in a separate section.
 
-![Proxmox VE Type-1 Sysbench Result](images/1.png)
+### Screenshot 1 — CPU information (`lscpu`)
 
-*Figure 1: Proxmox VE (Type-1 Hypervisor) Sysbench Benchmark Console Output.*
+![CPU information from lscpu](screenshots/lscpu.webp)
 
----
+### Screenshot 2 — Operating system and virtualization information (`hostnamectl`)
 
-### Type-2 Hypervisor Screenshot (VMware Workstation)
+![Ubuntu and VMware information from hostnamectl](screenshots/hostnamectl.webp)
 
-Below is the verified screenshot [`images/2.png`](file:///D:/Sem_5/CC/images/2.png) captured directly from VMware Workstation:
+### Screenshot 3 — Memory, disk and live process monitoring
 
-![VMware Workstation Type-2 Sysbench Result](images/2.png)
+![free -h, df -h and top output](screenshots/free_h.webp)
 
-*Figure 2: VMware Workstation (Type-2 Hypervisor) Sysbench Benchmark Terminal Output.*
+### Screenshot 4 — Sysbench version verification
 
----
+![Sysbench version](screenshots/Sysbench_ver.webp)
 
-## 6. Performance Comparison Table
+### Screenshot 5 — Sysbench installation
 
-The following table summarizes the exact values recorded from the experimental benchmark runs:
+![Sysbench installation output](screenshots/Sysbench_install.webp)
 
-| Performance Metric | Proxmox VE (Type-1) | VMware Workstation (Type-2) | Performance Delta | Winner / Advantage |
-| :--- | :---: | :---: | :---: | :---: |
-| **Hypervisor Type** | Bare-Metal | Hosted | Architectural | Type-1 Direct Control |
-| **Guest OS** | Ubuntu | Ubuntu | Matched | Identical Baseline |
-| **vCPU Allocation** | 2 vCPU | 2 vCPU | Matched | Identical Compute |
-| **RAM Allocation** | 2 GB | 2 GB | Matched | Identical Memory |
-| **Disk Capacity** | 20 GB | 20 GB | Matched | Identical Storage |
-| **Benchmark Limit** | 20,000 Primes | 20,000 Primes | Matched | Identical Stress Test |
-| **Total Execution Time** | **10.0004 s** | **10.0007 s** | ~0.003% difference | Fixed 10s Window |
-| **Total Events Processed** | **17,169** | **13,650** | **+3,519 events (+25.78%)** | **Proxmox VE (Type-1)** |
-| **Events per Second (EPS)** | **1,716.69** | **1,364.78** | **+351.91 eps (+25.78%)** | **Proxmox VE (Type-1)** |
-| **Minimum Latency** | **0.57 ms** | **0.67 ms** | **-0.10 ms (-14.93%)** | **Proxmox VE (Faster)** |
-| **Average Latency** | **0.58 ms** | **0.73 ms** | **-0.15 ms (-20.55%)** | **Proxmox VE (Lower)** |
-| **95th Percentile Latency**| **0.65 ms** | **0.89 ms** | **-0.24 ms (-26.97%)** | **Proxmox VE (More Consistent)**|
-| **Maximum Latency** | **2.78 ms** | **4.06 ms** | **-1.28 ms (-31.53%)** | **Proxmox VE (Fewer Spikes)** |
+### Screenshot 6 — CPU benchmark result
 
----
+![Sysbench CPU benchmark output](screenshots/Sysbench_cpu.webp)
 
-## 7. Metric Explanations & Visualizations
+## 6. Observed Results
 
-### Performance Metric Definitions
+The following values are read from the supplied CPU benchmark screenshot.
 
-1. **Total Execution Time (seconds)**: The wall-clock duration taken to execute the Sysbench workload. Standardized to ~10 seconds.
-2. **Events per Second (Throughput / EPS)**: The number of prime number calculation iterations completed per second. **Higher is better.**
-3. **Total Events**: Total number of prime verification cycles executed during the test duration. **Higher is better.**
-4. **Latency (milliseconds)**: Time elapsed per event execution:
-   - **Minimum Latency**: The fastest event execution time.
-   - **Average Latency**: Arithmetic mean of all event processing times.
-   - **95th Percentile Latency**: The latency threshold below which 95% of all events fell. Critical for evaluating response consistency.
-   - **Maximum Latency**: The worst-case event delay, highlighting thread scheduling latency spikes.
+| Metric | Observed result |
+|---|---:|
+| Sysbench version | 1.0.20 |
+| CPU test threads | 1 |
+| Prime number limit | 20,000 |
+| Total execution time | 10.0003 s |
+| Total number of events | 17,588 |
+| Events per second | 1,758.60 |
+| Minimum latency | 0.55 ms |
+| Average latency | 0.57 ms |
+| Maximum latency | 1.11 ms |
+| 95th percentile latency | 0.61 ms |
 
----
+### Meaning of the results
 
-### Chart 1: CPU Throughput Comparison (Events / Sec)
+- **Events per second:** Number of benchmark events completed per second. A higher value indicates higher throughput for this test.
+- **Total execution time:** Time taken by the benchmark run.
+- **Latency:** Time taken to complete an individual event. Lower latency generally indicates faster event processing.
+- **Prime number limit:** The upper limit used by the CPU workload to generate prime-number calculations.
 
-![CPU Throughput Comparison](images/events_per_second_comparison.png)
+These values describe this particular VM run. A fair Type-1 versus Type-2 comparison requires the same guest OS, virtual CPU and RAM allocations, benchmark command, thread count and test conditions.
 
-*Figure 3: CPU Throughput comparison showing Proxmox VE (+25.79% faster).*
+## 7. Observation and Comparison
 
----
+| Parameter | Type-2 run documented here |
+|---|---|
+| Hypervisor | VMware Workstation |
+| Hypervisor type | Type-2 |
+| Guest OS | Ubuntu 22.04.5 LTS |
+| CPU model shown | Intel Core i7-14700 |
+| CPUs reported by guest | 8 |
+| Memory reported by guest | 7.7 GiB |
+| Root filesystem | 20 GB |
+| Benchmark | Sysbench CPU |
+| Events per second | 1,758.60 |
+| Average latency | 0.57 ms |
 
-### Chart 2: CPU Latency Metrics Comparison
+The Type-1 comparison values should be entered after completing the Proxmox VE run. Do not compare results collected with different VM resource allocations as though the configurations were identical.
 
-![Latency Comparison](images/latency_comparison.png)
+## 8. Important Notes
 
-*Figure 4: Latency comparison (Min, Avg, 95th Percentile, Max) across both hypervisors.*
+1. The screenshots document the VMware/Ubuntu terminal portion only; they do not show the Proxmox VE setup.
+2. The manual's recommended VM configuration is 2 vCPUs and 2 GB RAM, but the captured guest reports 8 CPUs and 7.7 GiB RAM.
+3. `sysbench cpu ... run` used one thread in the captured output. Keep the thread count consistent when comparing hypervisors.
+4. CPU benchmark results can vary with host workload, VM settings, background processes, power management and virtualization overhead.
+5. The CPU model reported inside a VM does not by itself identify the physical host's complete hardware configuration.
 
----
+## 9. Conclusion
 
-### Chart 3: Total Events Processed
+The VMware Workstation virtual machine was inspected using Ubuntu system commands, and Sysbench 1.0.20 was installed and used to perform a CPU benchmark. The captured run completed in **10.0003 seconds**, recorded **17,588 events**, achieved **1,758.60 events per second**, and reported an average latency of **0.57 ms**.
 
-![Total Events Comparison](images/total_events_comparison.png)
-
-*Figure 5: Total Events completed in 10 seconds (17,169 vs 13,650).*
-
----
-
-### Chart 4: Comprehensive Performance Dashboard
-
-![Overall Performance Dashboard](images/overall_performance_dashboard.png)
-
-*Figure 6: Multi-panel performance evaluation dashboard.*
+This provides the Type-2 benchmark observation for the experiment. A valid performance comparison with Proxmox VE should be made only after matching the virtual machine resource allocations and benchmark settings on both hypervisors.
 
 ---
 
-## 8. Technical Analysis & Discussion
-
-The empirical data demonstrates a clear performance superiority of **Proxmox VE (Type-1)** over **VMware Workstation (Type-2)** in CPU-bound computational workloads.
-
-### 1. Architectural Overhead & Trap-and-Emulate Delays
-- **Proxmox VE (Type-1)** utilizes Linux KVM, which interfaces directly with hardware Intel VT-x / AMD-V virtualization extensions. CPU instructions generated inside the VM execute directly in VMX root mode with minimal hypervisor interception.
-- **VMware Workstation (Type-2)** operates on top of Windows NT OS. Privileged guest CPU operations undergo double translation: first through VMware's VMM virtualization engine, and second through Windows kernel user-to-kernel mode context transitions (`NtSystemService`).
-
-### 2. CPU Scheduling & Context Switching
-- In Proxmox VE, guest vCPUs map directly to host Linux kernel POSIX threads scheduled by the **Completely Fair Scheduler (CFS)** operating at Ring 0.
-- In VMware Workstation, guest CPU execution competes with Windows host background services (e.g., Windows Defender, System Updates, Desktop Window Manager). The host OS scheduler introduces thread preemptions, leading to higher latency spikes (Max Latency: 4.06 ms on VMware vs 2.78 ms on Proxmox).
-
-### 3. Memory & Virtual Cache Access
-- Proxmox VE benefits from direct Extended Page Tables (EPT / NPT) hardware translation.
-- Type-2 hypervisors incur memory address translation penalties when mapping Guest Physical Address (GPA) $\rightarrow$ Host Virtual Address (HVA) $\rightarrow$ Host Physical Address (HPA).
-
----
-
-## 9. Conclusion & Engineering Takeaways
-
-1. **Bare-metal dominance**: Proxmox VE (Type-1) delivers **+25.79% higher CPU throughput** and **20.55% lower average latency** compared to VMware Workstation (Type-2).
-2. **Predictable Latency**: Proxmox VE exhibits lower 95th percentile latency (0.65 ms vs 0.89 ms), making Type-1 hypervisors essential for latency-critical production enterprise workloads.
-3. **Use-Case Recommendation**:
-   - **Type-1 (Proxmox VE / KVM / ESXi)**: Recommended for Cloud Data Centers, Production Enterprise Infrastructure, Database Servers, and High-Performance Computing (HPC).
-   - **Type-2 (VMware Workstation / VirtualBox)**: Recommended for Local Software Development, Testing, Desktop Sandbox Environments, and Educational Labs.
-
----
-
-## 10. Repository Structure & Reproduction
-
-### Folder Layout
-
-```
-Cloud_computing/
-│
-├── README.md                                  # Main Project & Benchmark Report
-├── LAB_REPORT.md                              # Formal Academic Lab Report Submission
-├── Lab-Manual-Hypervisor-Performance-Analysis (1).docx  # Reference Lab Manual Document
-│
-├── images/                                    # Screenshots & Generated Charts
-│   ├── 1.png                                  # Proxmox VE Sysbench Result Screenshot
-│   ├── 2.png                                  # VMware Workstation Sysbench Result Screenshot
-│   ├── events_per_second_comparison.png       # Throughput Comparison Graph
-│   ├── latency_comparison.png                 # Latency Metrics Graph
-│   ├── total_events_comparison.png            # Total Events Graph
-│   └── overall_performance_dashboard.png      # Multi-panel Dashboard
-│
-└── scripts/                                   # Automation & Plotting Scripts
-    ├── benchmark.sh                           # Sysbench Automation Script
-    ├── generate_plots.py                      # Matplotlib Visualization Generator
-    └── parse_sysbench.py                      # Results Parser & Ratio Calculator
-```
-
-### How to Reproduce
-
-1. **Run Benchmark Script on VM**:
-   ```bash
-   chmod +x scripts/benchmark.sh
-   ./scripts/benchmark.sh
-   ```
-
-2. **Generate Plots**:
-   ```bash
-   python scripts/generate_plots.py
-   ```
-
-3. **Parse & Compare Results**:
-   ```bash
-   python scripts/parse_sysbench.py
-   ```
-
----
-*Laboratory Experiment conducted for Cloud Computing / Computer Networks Course.*
+**End of Type-2 Hypervisor Performance Analysis**
