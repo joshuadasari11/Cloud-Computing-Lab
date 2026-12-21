@@ -135,31 +135,38 @@ The screenshots below are the original captured terminal outputs.
 
 ### Screenshot 1 — Docker version and hello-world test
 
-![Docker version and hello-world](screenshots/docker_verify.png)
+<img width="1582" height="847" alt="01_docker_version_and_hello_world" src="https://github.com/user-attachments/assets/6021dee9-0fcd-44e8-ac23-79f031d32c3e" />
+
 
 ### Screenshot 2 — kubectl and kind versions, lab folder
 
-![kubectl and kind versions](screenshots/cli_versions.png)
+<img width="1585" height="747" alt="02_kubectl_kind_versions_and_lab_folder" src="https://github.com/user-attachments/assets/1cfb4176-9ccf-4eda-853c-244fb4347f7d" />
+
 
 ### Screenshot 3 — Configuration and cluster creation
 
-![kind cluster creation](screenshots/cluster_create.png)
+<img width="801" height="723" alt="03_kind_config_file_and_create_cluster" src="https://github.com/user-attachments/assets/91bf22a3-d8f8-4a72-bd8b-3e47a77ce0e0" />
+
 
 ### Screenshot 4 — Cluster info, nodes, containers and system Pods
 
-![Cluster inspection](screenshots/cluster_inspect.png)
+<img width="1351" height="850" alt="04_cluster_info_nodes_docker_ps_system_pods" src="https://github.com/user-attachments/assets/1840737c-5357-4dc8-a382-89e092b7ffdc" />
+
 
 ### Screenshot 5 — nginx Deployment and Pod placement
 
-![nginx deployment](screenshots/nginx_deploy.png)
+<img width="1127" height="291" alt="05_nginx_deployment_3_replicas_pod_placement" src="https://github.com/user-attachments/assets/5a811a5d-099d-4a77-834a-30651c227ee1" />
+
 
 ### Screenshot 6 — Detailed Pod inspection
 
-![kubectl describe pod](screenshots/pod_describe.png)
+<img width="1050" height="766" alt="06_describe_pod_details" src="https://github.com/user-attachments/assets/51ac3d1b-eb92-47d9-95fa-720872a3e941" />
+
 
 ### Screenshot 7 — Pod events, scaling and self-healing
 
-![Scaling and self-healing](screenshots/scale_selfheal.png)
+<img width="1593" height="854" alt="07_pod_events_scale_to_6_and_self_healing" src="https://github.com/user-attachments/assets/91aaccb1-6068-4372-9261-f242a4ec287b" />
+
 
 ## 6. Observed Results
 
