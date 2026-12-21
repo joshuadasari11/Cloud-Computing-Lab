@@ -132,23 +132,28 @@ The screenshots below are the original supplied screenshots. They are kept uncha
 
 ### Screenshot 2 — Operating system and virtualization information (`hostnamectl`)
 
-![Ubuntu and VMware information from hostnamectl](screenshots/hostnamectl.webp)
+<img width="1316" height="696" alt="hostnamectl" src="https://github.com/user-attachments/assets/57e9127f-00ec-4988-91e7-ac9bf51a7cb0" />
+
 
 ### Screenshot 3 — Memory, disk and live process monitoring
 
-![free -h, df -h and top output](screenshots/free_h.webp)
+<img width="1316" height="696" alt="free_h" src="https://github.com/user-attachments/assets/f0244ec5-c5bb-4e1d-b13c-105b57084a4f" />
+
 
 ### Screenshot 4 — Sysbench version verification
 
-![Sysbench version](screenshots/Sysbench_ver.webp)
+<img width="1316" height="696" alt="Sysbench_ver" src="https://github.com/user-attachments/assets/9fa9696b-4fa6-4767-affa-facc7d7201a7" />
+
 
 ### Screenshot 5 — Sysbench installation
 
-![Sysbench installation output](screenshots/Sysbench_install.webp)
+<img width="1316" height="696" alt="Sysbench_install" src="https://github.com/user-attachments/assets/aae35f55-48e0-4da6-baf9-ea797f926ba8" />
+
 
 ### Screenshot 6 — CPU benchmark result
 
-![Sysbench CPU benchmark output](screenshots/Sysbench_cpu.webp)
+<img width="1316" height="696" alt="Sysbench_cpu" src="https://github.com/user-attachments/assets/ff93e0a9-69ee-454b-9713-f1ccf1fb94bc" />
+
 
 ## 6. Observed Results
 
