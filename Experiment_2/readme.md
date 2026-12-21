@@ -67,15 +67,18 @@ docker run --rm \
 
 ### Screenshot 1 — VM memory benchmark
 
-![VM memory benchmark](screenshots/vm-memory-benchmark.png)
+<img width="1536" height="1045" alt="vm-memory-benchmark" src="https://github.com/user-attachments/assets/e9d2d15c-0f30-4e98-a386-575073633a8d" />
+
 
 ### Screenshot 2 — Container memory benchmark
 
-![Container memory benchmark](screenshots/container-memory-benchmark.png)
+<img width="1536" height="1046" alt="container-memory-benchmark" src="https://github.com/user-attachments/assets/1f4686c0-f829-422b-9fd8-35c407fea2fd" />
+
 
 ### Figure 1 — Comparison chart
 
-![VM vs container comparison](screenshots/memory-comparison.png)
+<img width="2100" height="675" alt="memory-comparison" src="https://github.com/user-attachments/assets/bd009f7e-8c65-49b5-a529-aa8cb7c14e57" />
+
 
 ## 6. Observed Results
 
