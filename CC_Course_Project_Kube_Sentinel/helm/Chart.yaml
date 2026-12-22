@@ -1,0 +1,19 @@
+apiVersion: v2
+name: ruptura
+description: Predictive workload health platform for Kubernetes — detect ruptures before they happen
+type: application
+version: 1.5.1
+appVersion: "8.9.0"
+keywords:
+  - observability
+  - kubernetes
+  - health
+  - anomaly-detection
+  - sre
+  - cncf
+maintainers:
+  - name: Ruptura Maintainers
+    email: benfradjselim@gmail.com
+home: https://ruptura.dev
+sources:
+  - https://github.com/benfradjselim/ruptura

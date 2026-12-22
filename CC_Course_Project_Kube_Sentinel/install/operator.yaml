@@ -1,0 +1,695 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ruptura-system
+  labels:
+    app.kubernetes.io/name: ruptura
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: rupturainstances.ruptura.io
+  labels:
+    app.kubernetes.io/name: ruptura
+    app.kubernetes.io/component: operator
+spec:
+  group: ruptura.io
+  scope: Namespaced
+  names:
+    plural: rupturainstances
+    singular: rupturainstance
+    kind: RupturaInstance
+    shortNames: ["ri", "ruptura"]
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Image
+          type: string
+          jsonPath: .spec.image
+        - name: Edition
+          type: string
+          jsonPath: .spec.edition
+        - name: Ready
+          type: integer
+          jsonPath: .status.readyReplicas
+        - name: Phase
+          type: string
+          jsonPath: .status.phase
+        - name: Message
+          type: string
+          jsonPath: .status.message
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          properties:
+            spec:
+              type: object
+              properties:
+                image:
+                  type: string
+                  description: "Ruptura engine image. Default: the engine version matching this operator."
+                replicas:
+                  type: integer
+                  minimum: 1
+                  maximum: 1
+                  default: 1
+                  description: "Must be 1 — BadgerDB is single-writer."
+                storageSize:
+                  type: string
+                  default: "10Gi"
+                  description: "PVC size for BadgerDB persistence."
+                storage:
+                  type: object
+                  description: "Where the engine keeps its data."
+                  properties:
+                    type:
+                      type: string
+                      enum: [persistent, ephemeral]
+                      default: persistent
+                      description: "persistent keeps history in a PVC. ephemeral uses an emptyDir, for clusters without working storage; history is lost when the pod restarts."
+                    size:
+                      type: string
+                      description: "Volume size, for example 10Gi. Overrides storageSize."
+                    storageClassName:
+                      type: string
+                      description: "StorageClass of the PVC. Empty uses the cluster default."
+                apiKeyRef:
+                  type: string
+                  description: "Name of a Secret with an 'api-key' key. Becomes RUPTURA_API_KEY."
+                edition:
+                  type: string
+                  enum: [community, autopilot]
+                  default: community
+                  description: "Feature tier. Keep community."
+                ingestRPS:
+                  type: integer
+                  minimum: 1
+                  maximum: 100000
+                  description: "Token-bucket rate limit for the OTLP ingest server (req/s)."
+                resources:
+                  type: object
+                  properties:
+                    requests:
+                      type: object
+                      properties:
+                        cpu: {type: string}
+                        memory: {type: string}
+                    limits:
+                      type: object
+                      properties:
+                        cpu: {type: string}
+                        memory: {type: string}
+                deployment:
+                  type: object
+                  properties:
+                    mode:
+                      type: string
+                      enum: [Deployment]
+                      default: Deployment
+                level:
+                  type: object
+                  description: "What this instance watches."
+                  properties:
+                    scope:
+                      type: string
+                      enum: [container, pod, workload, namespace, service, node, cluster, application, customResource]
+                      default: workload
+                    selector:
+                      type: object
+                      properties:
+                        matchLabels:
+                          type: object
+                          additionalProperties: {type: string}
+                    namespaceSelector:
+                      type: object
+                      description: "Watch only namespaces with these labels, for example ruptura.io/enabled: \"true\". Empty watches every namespace."
+                      properties:
+                        matchLabels:
+                          type: object
+                          additionalProperties: {type: string}
+                input:
+                  type: object
+                  description: "How much telemetry this instance collects."
+                  properties:
+                    profile:
+                      type: string
+                      enum: [minimal, standard, full, node, deep]
+                      default: standard
+                    prometheus:
+                      type: object
+                      description: "Prometheus compatible query endpoint that failure modes read. Default on OpenShift: the cluster Thanos querier."
+                      required: [url]
+                      properties:
+                        url:
+                          type: string
+                          pattern: '^https?://.+'
+                        tls:
+                          type: object
+                          properties:
+                            ca:
+                              type: object
+                              description: "Extra CA that signs the Prometheus server certificate."
+                              minProperties: 1
+                              maxProperties: 1
+                              properties:
+                                secretKeyRef:
+                                  type: object
+                                  required: [name, key]
+                                  properties:
+                                    name: {type: string, minLength: 1}
+                                    key: {type: string, minLength: 1}
+                                configMapKeyRef:
+                                  type: object
+                                  required: [name, key]
+                                  properties:
+                                    name: {type: string, minLength: 1}
+                                    key: {type: string, minLength: 1}
+                            cert:
+                              type: object
+                              description: "Client certificate for mutual TLS, with key."
+                              minProperties: 1
+                              maxProperties: 1
+                              properties:
+                                secretKeyRef:
+                                  type: object
+                                  required: [name, key]
+                                  properties:
+                                    name: {type: string, minLength: 1}
+                                    key: {type: string, minLength: 1}
+                                configMapKeyRef:
+                                  type: object
+                                  required: [name, key]
+                                  properties:
+                                    name: {type: string, minLength: 1}
+                                    key: {type: string, minLength: 1}
+                            key:
+                              type: object
+                              description: "Client private key, from a Secret."
+                              minProperties: 1
+                              maxProperties: 1
+                              properties:
+                                secretKeyRef:
+                                  type: object
+                                  required: [name, key]
+                                  properties:
+                                    name: {type: string, minLength: 1}
+                                    key: {type: string, minLength: 1}
+                            serverName: {type: string}
+                        authorization:
+                          type: object
+                          description: "Exactly one method. Without this block no credential is sent."
+                          minProperties: 1
+                          maxProperties: 1
+                          properties:
+                            bearerToken:
+                              type: object
+                              description: "Bearer token, from a Secret."
+                              minProperties: 1
+                              maxProperties: 1
+                              properties:
+                                secretKeyRef:
+                                  type: object
+                                  required: [name, key]
+                                  properties:
+                                    name: {type: string, minLength: 1}
+                                    key: {type: string, minLength: 1}
+                            basicAuth:
+                              type: object
+                              required: [username, password]
+                              properties:
+                                username:
+                                  type: object
+                                  description: "Username."
+                                  minProperties: 1
+                                  maxProperties: 1
+                                  properties:
+                                    secretKeyRef:
+                                      type: object
+                                      required: [name, key]
+                                      properties:
+                                        name: {type: string, minLength: 1}
+                                        key: {type: string, minLength: 1}
+                                    configMapKeyRef:
+                                      type: object
+                                      required: [name, key]
+                                      properties:
+                                        name: {type: string, minLength: 1}
+                                        key: {type: string, minLength: 1}
+                                password:
+                                  type: object
+                                  description: "Password, from a Secret."
+                                  minProperties: 1
+                                  maxProperties: 1
+                                  properties:
+                                    secretKeyRef:
+                                      type: object
+                                      required: [name, key]
+                                      properties:
+                                        name: {type: string, minLength: 1}
+                                        key: {type: string, minLength: 1}
+                            serviceAccountToken: {type: boolean, enum: [true]}
+                    otlp:
+                      type: object
+                      description: "OTLP receiver: gRPC on 4317, HTTP and Prometheus remote write on 4318."
+                      properties:
+                        tls:
+                          type: object
+                          required: [cert, key]
+                          properties:
+                            cert:
+                              type: object
+                              description: "Server certificate."
+                              minProperties: 1
+                              maxProperties: 1
+                              properties:
+                                secretKeyRef:
+                                  type: object
+                                  required: [name, key]
+                                  properties:
+                                    name: {type: string, minLength: 1}
+                                    key: {type: string, minLength: 1}
+                                configMapKeyRef:
+                                  type: object
+                                  required: [name, key]
+                                  properties:
+                                    name: {type: string, minLength: 1}
+                                    key: {type: string, minLength: 1}
+                            key:
+                              type: object
+                              description: "Server private key, from a Secret."
+                              minProperties: 1
+                              maxProperties: 1
+                              properties:
+                                secretKeyRef:
+                                  type: object
+                                  required: [name, key]
+                                  properties:
+                                    name: {type: string, minLength: 1}
+                                    key: {type: string, minLength: 1}
+                            clientCA:
+                              type: object
+                              description: "When set, clients must present a certificate signed by this CA."
+                              minProperties: 1
+                              maxProperties: 1
+                              properties:
+                                secretKeyRef:
+                                  type: object
+                                  required: [name, key]
+                                  properties:
+                                    name: {type: string, minLength: 1}
+                                    key: {type: string, minLength: 1}
+                                configMapKeyRef:
+                                  type: object
+                                  required: [name, key]
+                                  properties:
+                                    name: {type: string, minLength: 1}
+                                    key: {type: string, minLength: 1}
+                analysis:
+                  type: object
+                  properties:
+                    sensitivity:
+                      type: string
+                      enum: [conservative, balanced, aggressive]
+                      default: balanced
+                    horizon:
+                      type: string
+                      default: 30m
+                    sloTarget:
+                      type: string
+                      description: Availability objective in percent that error budget burn is read against, such as 99.9.
+                      pattern: '^[0-9]{1,2}(\.[0-9]+)?$'
+                      default: "99.9"
+                    defaultMemoryLimits:
+                      type: object
+                      description: Usual memory level per namespace for pods that set no memory limit, such as 512Mi. Without one, the 7-day 99th percentile plus 20 percent is used.
+                      additionalProperties:
+                        type: string
+                        pattern: '^[0-9]+(\.[0-9]+)?(Ki|Mi|Gi|Ti|k|K|M|G|T)?$'
+                    inferMemoryCeilings:
+                      type: boolean
+                      description: Set false to turn off the 7-day inference for pods with no memory limit.
+                alerting:
+                  type: object
+                  properties:
+                    channels:
+                      type: array
+                      items:
+                        type: object
+                        required: [name]
+                        properties:
+                          name: {type: string}
+                          alertmanager:
+                            type: object
+                            required: [url]
+                            properties:
+                              url: {type: string}
+                              serviceAccountToken:
+                                type: boolean
+                                description: Send the instance service account token, as the OpenShift cluster Alertmanager requires. Never set it for a third party target.
+                logging:
+                  type: object
+                  properties:
+                    level:
+                      type: string
+                      enum: [debug, info, warn, error]
+                      default: info
+                output:
+                  type: object
+                  description: "Where results are shown."
+                  properties:
+                    ui:
+                      type: object
+                      description: "Ruptura web console, deployed as <name>-console with its Service and, on OpenShift, its Route."
+                      properties:
+                        enabled:
+                          type: boolean
+                          default: true
+                        image:
+                          type: string
+                          description: "Console image. Defaults to the console of the operator release."
+                    consolePlugin:
+                      type: object
+                      description: "OpenShift console plugin, deployed as <name>-console-plugin with its Service and a cluster-wide ConsolePlugin named ruptura. Off unless enabled."
+                      properties:
+                        enabled:
+                          type: boolean
+                          default: false
+                        image:
+                          type: string
+                          description: "Plugin image. Defaults to the plugin of the operator release."
+                    mcp:
+                      type: object
+                      description: "Read-only MCP server for AI assistants, deployed from the engine image as <name>-mcp with its Service on port 8090 and a generated client token in the Secret <name>-mcp-token. No Route. Off unless enabled."
+                      properties:
+                        enabled:
+                          type: boolean
+                          default: false
+            status:
+              type: object
+              properties:
+                phase:
+                  type: string
+                  enum: [Pending, Running, Degraded, Failed]
+                readyReplicas:
+                  type: integer
+                availableReplicas:
+                  type: integer
+                message:
+                  type: string
+                operator:
+                  type: string
+                  description: "Namespace of the operator that manages this instance."
+                lastReconcileTime:
+                  type: string
+                  format: date-time
+                observedGeneration:
+                  type: integer
+                conditions:
+                  type: array
+                  description: "Standard conditions: Available, Progressing, Degraded."
+                  x-kubernetes-list-type: map
+                  x-kubernetes-list-map-keys: [type]
+                  items:
+                    type: object
+                    required: [type, status, reason, message, lastTransitionTime]
+                    properties:
+                      type:
+                        type: string
+                      status:
+                        type: string
+                        enum: ["True", "False", "Unknown"]
+                      reason:
+                        type: string
+                      message:
+                        type: string
+                      lastTransitionTime:
+                        type: string
+                        format: date-time
+                      observedGeneration:
+                        type: integer
+---
+# ServiceAccount for the operator pod itself.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ruptura-operator
+  namespace: ruptura-system
+  labels:
+    app.kubernetes.io/name: ruptura
+    app.kubernetes.io/component: operator
+---
+# ServiceAccount for the Ruptura instance pods created by the operator.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ruptura-instance
+  namespace: ruptura-system
+  labels:
+    app.kubernetes.io/name: ruptura
+    app.kubernetes.io/component: instance
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: ruptura-operator
+  labels:
+    app.kubernetes.io/name: ruptura
+    app.kubernetes.io/component: operator
+rules:
+  # Manage RupturaInstance CRDs
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["clusterrolebindings"]
+    verbs: ["get", "create", "update", "patch", "delete"]
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["clusterroles"]
+    resourceNames: ["cluster-monitoring-view", "ruptura-instance-reader", "ruptura-agent-scc"]
+    verbs: ["bind"]
+  # Let instances post to the OpenShift cluster Alertmanager
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["rolebindings"]
+    verbs: ["get", "create", "update", "patch", "delete"]
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["roles"]
+    resourceNames: ["monitoring-alertmanager-edit"]
+    verbs: ["bind"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["pods", "events"]
+    verbs: ["get", "list"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["get", "create", "update", "delete"]
+  - apiGroups: ["ruptura.io"]
+    resources: ["rupturainstances", "rupturainstances/status"]
+    verbs: ["get", "list", "watch", "update", "patch"]
+  # Manage Deployments, and the node agent DaemonSet of the node profile
+  - apiGroups: ["apps"]
+    resources: ["deployments", "daemonsets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  # Manage Services, PVCs, ServiceAccounts and the generated API key Secret
+  - apiGroups: [""]
+    resources: ["services", "persistentvolumeclaims", "serviceaccounts"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "create", "update", "patch", "delete"]
+  # OpenShift Routes (no-op on vanilla K8s — API simply won't be present)
+  - apiGroups: ["route.openshift.io"]
+    resources: ["routes"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  # The console plugin of an instance, when output.consolePlugin is enabled
+  - apiGroups: ["console.openshift.io"]
+    resources: ["consoleplugins"]
+    verbs: ["get", "create", "update", "patch", "delete"]
+  # OpenShift SCC probe (read-only)
+  - apiGroups: ["security.openshift.io"]
+    resources: ["securitycontextconstraints"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: ruptura-operator
+  labels:
+    app.kubernetes.io/name: ruptura
+    app.kubernetes.io/component: operator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: ruptura-operator
+subjects:
+  - kind: ServiceAccount
+    name: ruptura-operator
+    namespace: ruptura-system
+---
+# Lets the node agent of the deep input profile use the OpenShift
+# hostmount-anyuid-v2 SCC: read-only host directories, root and the
+# container_logreader_t SELinux type (for the root-only OVN ACL audit log),
+# no host namespaces. Bound per instance to the
+# ruptura-agent ServiceAccount only. Ignored on vanilla Kubernetes.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: ruptura-agent-scc
+  labels:
+    app.kubernetes.io/name: ruptura
+rules:
+  - apiGroups: ["security.openshift.io"]
+    resources: ["securitycontextconstraints"]
+    resourceNames: ["hostmount-anyuid-v2"]
+    verbs: ["use"]
+---
+# Allow operator + instance pods to use restricted-v2 SCC on OpenShift.
+# Ignored on vanilla Kubernetes.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: ruptura-scc
+  labels:
+    app.kubernetes.io/name: ruptura
+rules:
+  - apiGroups: ["security.openshift.io"]
+    resources: ["securitycontextconstraints"]
+    resourceNames: ["restricted-v2"]
+    verbs: ["use"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: ruptura-scc
+  labels:
+    app.kubernetes.io/name: ruptura
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: ruptura-scc
+subjects:
+  - kind: ServiceAccount
+    name: ruptura-operator
+    namespace: ruptura-system
+  - kind: ServiceAccount
+    name: ruptura-instance
+    namespace: ruptura-system
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ruptura-operator
+  namespace: ruptura-system
+  labels:
+    app.kubernetes.io/name: ruptura
+    app.kubernetes.io/component: operator
+    app.kubernetes.io/version: "1.5.1"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ruptura
+      app.kubernetes.io/component: operator
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ruptura
+        app.kubernetes.io/component: operator
+        app.kubernetes.io/version: "1.5.1"
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: ruptura-operator
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ruptura-operator
+          image: ghcr.io/benfradjselim/ruptura-operator:v1.5.1
+          imagePullPolicy: IfNotPresent
+          args: ["--interval=30s", "--metrics-addr=:9090"]
+          ports:
+            - name: metrics
+              containerPort: 9090
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 9090
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 9090
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "32Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: ruptura-instance-reader
+  labels:
+    app.kubernetes.io/name: ruptura
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets", "daemonsets", "replicasets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["pods", "nodes", "namespaces", "services", "events", "endpoints",
+                "persistentvolumeclaims", "persistentvolumes", "resourcequotas", "limitranges"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["batch"]
+    resources: ["jobs", "cronjobs"]
+    verbs: ["get", "list", "watch"]
+  # Infra collectors: storage, networking, admission, operators, OpenShift control plane.
+  - apiGroups: ["storage.k8s.io"]
+    resources: ["storageclasses"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["networkpolicies", "ingresses"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["route.openshift.io"]
+    resources: ["routes"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["admissionregistration.k8s.io"]
+    resources: ["validatingwebhookconfigurations"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["wgpolicyk8s.io", "kyverno.io"]
+    resources: ["policyreports"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["operators.coreos.com"]
+    resources: ["subscriptions", "clusterserviceversions", "installplans"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apiextensions.k8s.io"]
+    resources: ["customresourcedefinitions"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["config.openshift.io"]
+    resources: ["clusteroperators"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["machineconfiguration.openshift.io"]
+    resources: ["machineconfigpools"]
+    verbs: ["get", "list", "watch"]

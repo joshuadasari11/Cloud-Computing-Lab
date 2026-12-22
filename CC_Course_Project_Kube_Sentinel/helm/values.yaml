@@ -1,0 +1,235 @@
+# Ruptura Helm chart values
+# Install: helm install ruptura oci://ghcr.io/benfradjselim/charts/ruptura
+
+replicaCount: 1
+
+image:
+  repository: docker.io/selimbf/ruptura
+  tag: ""  # defaults to v<Chart.appVersion>
+  pullPolicy: Always
+
+imagePullSecrets: []
+
+nameOverride: ""
+fullnameOverride: ""
+
+# -- API bearer token for authentication. Generate a strong random value.
+# If empty, authentication is disabled (dev/testing only).
+apiKey: ""
+
+# -- When true and apiKey is empty, a one-shot Job generates a random API key
+# on first install, stores it in the same Secret apiKey would use, and prints
+# it in the Job's logs (kubectl logs -n <ns> job/<release>-init-apikey).
+# On by default so the API never answers 503 for lack of a key; setting
+# --set apiKey=... directly remains the documented production path.
+autoGenerateApiKey: true
+
+# -- Product edition: "community" (default) or "autopilot".
+# community: action recommendations are visible (read-only); approve endpoint returns 402.
+# autopilot: full Tier-1 auto-execution and manual action approval enabled.
+edition: community
+
+# -- Auto-discovery: Ruptura discovers all Deployments/StatefulSets in the cluster
+# when workloads send OTLP metrics with k8s.* resource attributes.
+autodiscovery:
+  enabled: true
+
+# -- ruptura-ui: separate Svelte dashboard pod (v7.0+).
+# Set enabled: true to deploy the UI as a separate container with its own service.
+# The UI proxies /api/ to the ruptura core engine via nginx.
+ui:
+  enabled: false
+  image:
+    repository: ghcr.io/benfradjselim/ruptura-ui
+    tag: ""         # defaults to ui-v<Chart.appVersion>
+    pullPolicy: Always
+  # nginx listen port (unprivileged, works with arbitrary non-root UIDs).
+  port: 8080
+  service:
+    type: ClusterIP
+    annotations: {}
+  # NodePort for the UI when service.type=NodePort
+  nodePort: ""
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      cpu: 100m
+      memory: 64Mi
+
+# -- OpenShift mode: omit fixed runAsUser/fsGroup (restricted SCC assigns them),
+# default thanos.url to the in-cluster Thanos querier, bind cluster-monitoring-view,
+# grant read on OpenShift cluster operators/machine config pools, and create a
+# Route for the UI (requires ui.enabled).
+openshift:
+  enabled: false
+
+# -- Thanos/Prometheus query endpoint (RUPTURA_THANOS_URL). Empty by default;
+# when openshift.enabled it defaults to https://thanos-querier.openshift-monitoring.svc:9091.
+thanos:
+  url: ""
+
+# -- Pods with no memory limit are compared with a usual level: the default of
+# their namespace here (for example `shop: 512Mi`), else the 7-day 99th
+# percentile of their workload plus 20 percent. Growth past it is reported as
+# memory_beyond_usual, never as an OOM kill. Set inferMemoryCeilings to false
+# to turn the 7-day inference off.
+analysis:
+  defaultMemoryLimits: {}
+  inferMemoryCeilings: true
+
+ports:
+  api: 8080    # REST API + Prometheus metrics
+  otlpGrpc: 4317   # OTLP gRPC ingest (metrics, logs, traces)
+  otlpHttp: 4318   # OTLP HTTP ingest and Prometheus remote write
+
+service:
+  type: ClusterIP
+  annotations: {}
+
+otlpService:
+  type: NodePort
+  annotations: {}
+
+# -- NodePort for OTLP HTTP and remote write (4318). Set to "" for auto-assignment.
+otlpNodePort: 31470
+# -- NodePort for OTLP gRPC (4317). Empty for auto-assignment.
+otlpGrpcNodePort: ""
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: ruptura.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+persistence:
+  enabled: true
+  storageClass: ""
+  accessMode: ReadWriteOnce
+  size: 10Gi
+  existingClaim: ""
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 1000m
+    memory: 512Mi
+
+# -- Go runtime memory soft limit (bytes). Set slightly below the container memory limit
+# so the GC kicks in before OOMKill. Default: 400MiB.
+# Use Go memory suffix strings (e.g. "400MiB", "920MiB", "1GiB") — NOT raw byte counts.
+goMemLimit: "400MiB"
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+# -- ClusterRole to read Kubernetes workload metadata (Deployments, StatefulSets, Pods).
+# Required for workload auto-discovery via the Kubernetes API.
+rbac:
+  create: true
+
+# -- Seconds to wait after SIGTERM before force-killing the pod.
+# Must be > the server's 10 s graceful shutdown so snapshots can flush to disk.
+terminationGracePeriodSeconds: 30
+
+# -- PodDisruptionBudget prevents too many pods from being evicted at once.
+# With replicaCount=1 + Recreate strategy, maxUnavailable=1 is the safe default.
+# Set minAvailable: 1 only if you run replicaCount >= 2.
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
+  # minAvailable: 1
+
+podAnnotations: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+# -- Kafka broker list for event streaming (optional). Leave empty for in-process bus.
+kafka:
+  brokers: ""
+
+# -- Ingest rate limit in requests/second (default 1000).
+ingestRPS: 1000
+
+# -- FBL-A2-3: outbound webhook notifications on Tier-2+ rupture events.
+# Community edition supports Slack + a generic JSON webhook only —
+# PagerDuty/OpsGenie routing is a paid autopilot feature.
+notify:
+  slackWebhookURL: ""
+  webhookURL: ""
+
+# -- Arbitrary extra container env vars (list of {name, value} or
+# {name, valueFrom}), appended after all built-in env vars above.
+extraEnv: []
+
+# -- ServiceMonitor for Prometheus Operator scraping (optional).
+serviceMonitor:
+  enabled: false
+  namespace: ""
+  interval: 15s
+  scrapeTimeout: 10s
+  labels: {}
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# -- SLO contracts for computing slo_burn_velocity (business signal).
+# Each entry maps a workload to its SLO target and error budget.
+# slo_burn_velocity = current_error_rate / (1 - target_percent/100)
+# Values > 1.0 mean you are burning the error budget faster than allowed.
+#
+# Example:
+# slos:
+#   - workload: payments/deployment/checkout
+#     targetPercent: 99.9
+#     windowDays: 30
+#     errorBudgetMinutes: 43.2
+#   - workload: orders/deployment/api
+#     targetPercent: 99.5
+#     windowDays: 30
+#     errorBudgetMinutes: 216
+slos: []
+
+# -- Per-workload HealthScore signal weight overrides (v6.6).
+# Entries are evaluated in order; first selector match wins.
+# Selector is a glob matched against the workload key (e.g. "payments/*", "batch/*").
+# Omitted fields default to 0 (weights are normalised to sum to 1.0 on load).
+# Example:
+# workloadWeights:
+#   - selector: "payments/*"
+#     stress: 0.35
+#     fatigue: 0.15
+#     mood: 0.20
+#     pressure: 0.20
+#     humidity: 0.05
+#     contagion: 0.05
+#   - selector: "batch/*"
+#     stress: 0.10
+#     fatigue: 0.30
+#     mood: 0.10
+#     pressure: 0.10
+#     humidity: 0.20
+#     contagion: 0.20
+workloadWeights: []

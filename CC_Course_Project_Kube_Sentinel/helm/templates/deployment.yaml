@@ -1,0 +1,155 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "ruptura.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ruptura.engineLabels" . | nindent 4 }}
+  {{- with .Values.podAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  # BadgerDB is single-writer — use Recreate when PVC is ReadWriteOnce.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "ruptura.engineSelectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "ruptura.engineSelectorLabels" . | nindent 8 }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "ruptura.serviceAccountName" . }}
+      securityContext:
+        {{- include "ruptura.podSecurityContext" . | nindent 8 }}
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds | default 30 }}
+      containers:
+        - name: ruptura
+          image: {{ include "ruptura.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          args:
+            - --port={{ .Values.ports.api }}
+            - --otlp-grpc-port={{ .Values.ports.otlpGrpc }}
+            - --otlp-http-port={{ .Values.ports.otlpHttp }}
+            - --storage=/var/lib/ruptura/data
+            {{- if or .Values.apiKey .Values.autoGenerateApiKey }}
+            - --api-key=$(RUPTURA_API_KEY)
+            {{- end }}
+          ports:
+            - name: api
+              containerPort: {{ .Values.ports.api }}
+              protocol: TCP
+            - name: otlp-grpc
+              containerPort: {{ .Values.ports.otlpGrpc }}
+              protocol: TCP
+            - name: otlp-http
+              containerPort: {{ .Values.ports.otlpHttp }}
+              protocol: TCP
+          env:
+            {{- if or .Values.apiKey .Values.autoGenerateApiKey }}
+            - name: RUPTURA_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "ruptura.fullname" . }}-secret
+                  key: api-key
+            {{- end }}
+            {{- if .Values.kafka.brokers }}
+            - name: KAFKA_BROKERS
+              value: {{ .Values.kafka.brokers | quote }}
+            {{- end }}
+            - name: RUPTURA_INGEST_RPS
+              value: {{ .Values.ingestRPS | quote }}
+            - name: RUPTURA_EDITION
+              value: {{ .Values.edition | default "community" | quote }}
+            {{- if .Values.workloadWeights }}
+            - name: RUPTURA_WORKLOAD_WEIGHTS
+              value: {{ .Values.workloadWeights | toJson | quote }}
+            {{- end }}
+            - name: RUPTURA_AUTODISCOVERY
+              value: {{ .Values.autodiscovery.enabled | default false | quote }}
+            {{- with .Values.analysis }}
+            {{- if .defaultMemoryLimits }}
+            - name: RUPTURA_DEFAULT_MEMORY_LIMITS
+              value: {{ include "ruptura.memoryLimits" .defaultMemoryLimits | quote }}
+            {{- end }}
+            {{- if eq (toString .inferMemoryCeilings) "false" }}
+            - name: RUPTURA_INFERRED_CEILINGS
+              value: "false"
+            {{- end }}
+            {{- end }}
+            - name: GOMEMLIMIT
+              value: {{ .Values.goMemLimit | default "419430400" | quote }}
+            {{- if .Values.notify.slackWebhookURL }}
+            - name: RUPTURA_SLACK_URL
+              value: {{ .Values.notify.slackWebhookURL | quote }}
+            {{- end }}
+            {{- if .Values.notify.webhookURL }}
+            - name: RUPTURA_WEBHOOK_URL
+              value: {{ .Values.notify.webhookURL | quote }}
+            {{- end }}
+            {{- with (include "ruptura.thanosUrl" .) }}
+            - name: RUPTURA_THANOS_URL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          startupProbe:
+            httpGet:
+              path: /api/v2/health
+              port: api
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 12
+          livenessProbe:
+            httpGet:
+              path: /api/v2/health
+              port: api
+            initialDelaySeconds: 0
+            periodSeconds: 15
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /api/v2/ready
+              port: api
+            initialDelaySeconds: 0
+            periodSeconds: 5
+            failureThreshold: 2
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/ruptura/data
+      volumes:
+        - name: data
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ .Values.persistence.existingClaim | default (printf "%s-data" (include "ruptura.fullname" .)) }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

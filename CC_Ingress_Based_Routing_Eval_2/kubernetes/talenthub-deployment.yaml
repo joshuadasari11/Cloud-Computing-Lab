@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: talenthub
+  labels:
+    app: talenthub
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: talenthub
+  template:
+    metadata:
+      labels:
+        app: talenthub
+    spec:
+      containers:
+      - name: talenthub
+        image: talenthub:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 5000
+          name: http
+        env:
+        - name: PORT
+          value: "5000"
+        - name: DATABASE_PATH
+          value: "/data/talenthub.db"
+        volumeMounts:
+        - name: talenthub-storage
+          mountPath: /data
+        readinessProbe:
+          httpGet:
+            path: /talenthub
+            port: 5000
+          initialDelaySeconds: 4
+          periodSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /talenthub
+            port: 5000
+          initialDelaySeconds: 8
+          periodSeconds: 10
+      volumes:
+      - name: talenthub-storage
+        persistentVolumeClaim:
+          claimName: talenthub-pvc

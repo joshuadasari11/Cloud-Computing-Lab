@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: talenthub-service
+  labels:
+    app: talenthub
+spec:
+  type: ClusterIP
+  selector:
+    app: talenthub
+  ports:
+  - port: 5000
+    targetPort: 5000
+    name: http
+    protocol: TCP

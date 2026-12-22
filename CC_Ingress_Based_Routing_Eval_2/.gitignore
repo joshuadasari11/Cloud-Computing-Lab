@@ -1,0 +1,9 @@
+# Temporary and runtime files
+*cookie*.txt
+*.log
+*.tmp
+__pycache__/
+*.pyc
+*.class
+target/
+.DS_Store

@@ -1,0 +1,25 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: multi-app-ingress
+  annotations:
+    ingress.class: nginx
+spec:
+  ingressClassName: nginx
+  rules:
+  - http:
+      paths:
+      - path: /finpay
+        pathType: Prefix
+        backend:
+          service:
+            name: finpay-service
+            port:
+              number: 8080
+      - path: /talenthub
+        pathType: Prefix
+        backend:
+          service:
+            name: talenthub-service
+            port:
+              number: 5000

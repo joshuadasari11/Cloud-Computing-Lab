@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: finpay
+  labels:
+    app: finpay
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: finpay
+  template:
+    metadata:
+      labels:
+        app: finpay
+    spec:
+      containers:
+      - name: finpay
+        image: finpay:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8080
+          name: http
+        env:
+        - name: PORT
+          value: "8080"
+        readinessProbe:
+          httpGet:
+            path: /finpay
+            port: 8080
+          initialDelaySeconds: 3
+          periodSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /finpay
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 10

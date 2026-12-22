@@ -1,0 +1,54 @@
+# FBL-A1-5: single-command local path, no Kubernetes required.
+#
+#   docker compose up --build
+#
+# Starts the engine in demo mode (synthetic failures on 12 workloads: a memory
+# leak counting down to an OOM kill, a crash loop, CPU throttling and a slow
+# burn; see internal/sim/demo.go) and the dashboard, which proxies /api/ to
+# the ruptura service (the image's default RUPTURA_BACKEND_URL).
+#
+# Dashboard: http://localhost:8081/ — log in with any username and the
+# password below (auth is fail-closed with no key configured, see
+# internal/api/middleware.go, so a key is required even for a laptop demo).
+# Engine API: http://localhost:8080/api/v2/health
+#
+# Override the default dev key: RUPTURA_API_KEY=<your-key> docker compose up --build
+#
+# Ports are published on 127.0.0.1 only: the default key is public, so the demo
+# must not be reachable from the network.
+#
+# For local Go development without Docker at all:
+#   cd workdir && go run ./cmd/ruptura --demo
+
+services:
+  ruptura:
+    build:
+      context: ./workdir
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:4318:4318"
+    environment:
+      RUPTURA_DEMO_MODE: "true"
+      RUPTURA_API_KEY: ${RUPTURA_API_KEY:-ruptura-local-dev}
+    volumes:
+      - ruptura-data:/var/lib/ruptura/data
+    healthcheck:
+      test: ["CMD", "/ruptura", "--version"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  ruptura-ui:
+    build:
+      # Context is ./workdir, as in release.yml; the Dockerfile builds the UI.
+      context: ./workdir
+      dockerfile: ui/Dockerfile
+    ports:
+      - "127.0.0.1:8081:8080"
+    depends_on:
+      - ruptura
+
+volumes:
+  ruptura-data:
